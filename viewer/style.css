@@ -1,19 +1,202 @@
-*{box-sizing:border-box}
-body{margin:0;background:#08131c;color:#edf6fb;font:16px/1.5 system-ui}
-main{display:grid;grid-template-columns:clamp(330px,30vw,420px) 1fr;height:100dvh}
-section{padding:clamp(20px,3vw,42px);overflow:auto}
-#globe{min-width:0;min-height:0;background:black}
-h1{letter-spacing:-.045em;margin:18px 0 0;font-size:2rem}
-h2{font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:#95adbc;margin-top:28px}
-a{color:#93e1d1}
-p,footer{color:#b6ccd8}
-button{font:inherit;border:1px solid #456175;background:#142c3a;color:white;border-radius:8px;padding:8px;cursor:pointer}
-button:hover{background:#29516a}
-label{display:flex;align-items:center;gap:9px;border-top:1px solid #284050;padding:12px 0;cursor:pointer}
-input{width:18px;height:18px;margin:0;accent-color:#ff9d48}
-#qld{accent-color:#f682b0}
-#quake{accent-color:#63e4ff}
-output{margin-left:auto;font-size:.86rem}
-#detail{background:#122633;border-radius:8px;padding:14px;overflow-wrap:anywhere}
-footer{font-size:.84rem}
-@media(max-width:740px){main{grid-template-columns:1fr;grid-template-rows:48dvh auto;height:auto}#globe{grid-row:1}section{padding:18px}h1{margin:6px 0}p{margin:8px 0}h2{margin:16px 0 6px}label{padding:8px 0}}
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  --accent: #8be8d1;
+  --muted: #a4b8cb;
+  --line: #293845;
+}
+body {
+  margin: 0;
+  background: #0c1722;
+  color: #f2f6fb;
+  font: 16px/1.45 system-ui;
+}
+main {
+  display: grid;
+  grid-template-columns: clamp(340px, 30vw, 410px) 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  --pad: clamp(20px, 2.4vw, 36px);
+}
+header {
+  padding: var(--pad) var(--pad) 0;
+}
+section {
+  padding: 18px var(--pad) var(--pad);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#globe {
+  min-width: 0;
+  min-height: 0;
+  background: #030911;
+  grid-row: 1/3;
+  grid-column: 2;
+}
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  letter-spacing: -0.045em;
+  margin: 16px 0 0;
+  font-size: 2rem;
+}
+svg,
+a {
+  color: var(--accent);
+}
+.back {
+  font-size: 0.88rem;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+h2 {
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 26px 0 10px;
+}
+.controls {
+  display: flex;
+  gap: 6px;
+}
+button,
+select {
+  min-width: 0;
+  flex: 1;
+  font: 600 0.9rem system-ui;
+  border: 1px solid #435664;
+  background: #142532;
+  color: #edf6fb;
+  border-radius: 10px;
+  padding: 0 7px;
+  min-height: 44px;
+  cursor: pointer;
+}
+select {
+  width: 100%;
+  font-size: 1rem;
+  font-weight: 400;
+}
+#reload {
+  background: var(--accent);
+  color: #09251e;
+  border: 0;
+}
+button:hover,
+select:hover {
+  border-color: var(--accent);
+}
+#reload:hover {
+  background: #b4fbea;
+}
+:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 550;
+}
+input {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: #ff9d48;
+  cursor: pointer;
+}
+#qld {
+  accent-color: #f682b0;
+}
+#quake {
+  accent-color: #63e4ff;
+}
+small {
+  display: block;
+  font-size: 0.77rem;
+  font-weight: 450;
+  color: var(--muted);
+}
+small[data-error] {
+  color: #ffbf80;
+}
+output {
+  margin-left: auto;
+  font:
+    600 0.95rem ui-monospace,
+    monospace;
+  background: #1c3041;
+  padding: 4px 10px;
+  border-radius: 20px;
+}
+#detail {
+  background: #142936;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+  font-size: 0.92rem;
+  margin: 14px 0 10px;
+}
+footer,
+.note {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.note {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 0;
+}
+@media (max-width: 740px) {
+  main {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    --pad: 16px;
+  }
+  header {
+    padding: 12px var(--pad);
+  }
+  h1 {
+    font-size: 1.35rem;
+    margin: 6px 0 0;
+    gap: 8px;
+  }
+  svg {
+    width: 24px;
+    height: 24px;
+  }
+  #globe {
+    height: 42svh;
+    min-height: 230px;
+  }
+  section {
+    overflow: visible;
+    padding-top: 12px;
+  }
+  h2 {
+    margin: 18px 0 6px;
+  }
+  label {
+    padding: 9px 0;
+  }
+  #detail {
+    margin: 10px 0;
+    padding: 10px 12px;
+  }
+}

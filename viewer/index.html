@@ -1,28 +1,81 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AU Live Globe · Chenney</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="./cesium/Widgets/widgets.css">
-<link rel="stylesheet" href="./style.css">
-<script type="importmap">{"imports":{"cesium":"./cesium/index.js"}}</script>
-<script>window.CESIUM_BASE_URL = new URL('./cesium/',location.href).href</script>
-<body>
-<main>
-<section>
-<a href="https://ichenney.com/projects/au-live-globe/">← Chenney / Projects</a>
-<h1>AU Live Globe</h1>
-<p>Drag to rotate. Scroll or pinch to zoom. Select a marker or outline for its source time.</p>
-<div><button id="au">Australia</button> <button id="world">World</button> <button id="reload">Refresh</button></div>
-<h2>Layers</h2>
-<label><input type="checkbox" checked id="nsw"> NSW incidents <output>Loading…</output></label>
-<label><input type="checkbox" checked id="qld"> QLD warnings <output>Loading…</output></label>
-<label><input type="checkbox" checked id="quake"> M2.5+ · 24h <output>Loading…</output></label>
-<p id="detail" role="status">Outlines show reported areas. Feeds may be delayed or incomplete.</p>
-<footer>For current warnings visit <a href="https://www.rfs.nsw.gov.au/">NSW RFS</a> and <a href="https://www.fire.qld.gov.au/">QFD</a>. State data adapted under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Earthquakes from <a href="https://earthquake.usgs.gov/">USGS</a>. Map by Natural Earth · <a href="./LICENSE.txt">Credits</a> · <a href="https://github.com/ChenneyZhuang/au-live-globe">Source</a></footer>
-</section>
-<div id="globe" aria-label="Interactive Earth"></div>
-</main>
-<script type="module" src="./app.js"></script>
-</body></html>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AU Live Globe · Chenney</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./cesium/Widgets/widgets.css" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    { "imports": { "cesium": "./cesium/index.js" } }
+  </script>
+  <script>
+    window.CESIUM_BASE_URL = new URL('./cesium/', location.href).href;
+  </script>
+  <body>
+    <main>
+      <header>
+        <a class="back" href="https://ichenney.com/projects/au-live-globe/"
+          >← Chenney / Projects</a
+        >
+        <h1>
+          <svg
+            viewBox="0 0 32 32"
+            width="32"
+            height="32"
+            stroke="currentColor"
+            stroke-width="1.6"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="16" cy="16" r="14" />
+            <ellipse cx="16" cy="16" rx="7" ry="14" />
+            <path d="M2 16h28M5 8q11 4 22 0M5 24q11-4 22 0" /></svg
+          >AU Live Globe
+        </h1>
+      </header>
+      <div id="globe" aria-label="Interactive Earth"></div>
+      <section aria-label="Globe controls">
+        <div class="controls">
+          <button id="au">Australia</button><button id="world">World</button>
+          <button id="reload" disabled>Refresh</button>
+        </div>
+        <p id="detail" role="status">Loading Earth…</p>
+        <select id="reports" aria-label="Find a report and zoom to it" disabled>
+          <option>Find a report…</option>
+        </select>
+        <h2>Map layers</h2>
+        <label
+          ><input type="checkbox" checked id="nsw" />
+          <span>NSW incidents<small>Loading…</small></span
+          ><output>—</output></label
+        >
+        <label
+          ><input type="checkbox" checked id="qld" />
+          <span>QLD warnings<small>Loading…</small></span
+          ><output>—</output></label
+        >
+        <label
+          ><input type="checkbox" checked id="quake" />
+          <span>Earthquakes · M2.5+<small>Loading…</small></span
+          ><output>—</output></label
+        >
+        <p class="note">
+          Drag to rotate. Pinch or scroll to zoom. Outlines show reported areas.
+          State feeds may be cached for 10 minutes. Reports can be incomplete.
+        </p>
+        <footer>
+          For current warnings visit
+          <a href="https://www.rfs.nsw.gov.au/">NSW RFS</a> and
+          <a href="https://www.fire.qld.gov.au/">QFD</a>. State data adapted
+          under
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+          Earthquakes from <a href="https://earthquake.usgs.gov/">USGS</a>. Map
+          by Natural Earth · <a href="./LICENSE.txt">Credits</a> ·
+          <a href="https://github.com/ChenneyZhuang/au-live-globe">Source</a>
+        </footer>
+      </section>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
