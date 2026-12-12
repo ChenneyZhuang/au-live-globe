@@ -1,205 +1,303 @@
-import * as C from 'cesium';
-import { createNswFiresSource } from './nswfires/source.js';
-import { createQldFiresSource } from './qldfires/source.js';
-import { createUsgsEarthquakeSource } from './earthquakes/source.js';
-
-const byId = (id) => document.getElementById(id);
-const detail = byId('detail');
-const reports = byId('reports');
-const refresh = byId('reload');
-const help =
-  'Select a marker or outline for its source time, or find a report below.';
-const position = C.Cartesian3.fromDegrees;
+import { sources, snapshot, fold, geometry } from './reports.js';
+const $ = (id) => document.getElementById(id);
+const panel = document.querySelector('section');
+const pageSize = 12;
+const mobile = matchMedia('(max-width: 740px)');
 const clock = new Intl.DateTimeFormat('en-AU', {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
+  dateStyle: 'medium',
+  timeStyle: 'medium',
+  timeZone: 'UTC',
 });
-
-function description(row) {
-  const parts = row.kind
-    ? [row.title, row.category, row.pubDate || row.updatedIso]
-    : ['M' + row.mag, row.place, row.time && new Date(row.time).toUTCString()];
-  return parts.filter(Boolean).join(' · ');
+let map,
+  selected,
+  nearby,
+  visible = new Set(),
+  limit = pageSize;
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
 }
-
-function buildLayer(rows, color) {
-  const group = new C.PrimitiveCollection();
-  const dots = group.add(new C.PointPrimitiveCollection());
-  const lines = group.add(new C.PolylineCollection());
-  const entries = new Map();
-  for (const row of rows) {
-    const id = row.stableId;
-    const entry = entries.get(id) || { text: description(row), parts: [] };
-    entries.set(id, entry);
-    if (row.kind === 'polygon') {
-      const positions = row.ring.map(([x, y]) => position(x, y, 3000));
-      if (!C.Cartesian3.equals(positions[0], positions.at(-1)))
-        positions.push(positions[0]);
-      entry.parts.push(
-        lines.add({
-          id: entry,
-          positions,
-          width: 3,
-          material: C.Material.fromType('Color', { color }),
-        }),
-      );
-      entry.point ||= row.ring[0];
-    } else {
-      entry.point = [row.lon, row.lat];
-      entry.parts.push(
-        dots.add({
-          id: entry,
-          position: position(row.lon, row.lat, 3000),
-          color,
-          pixelSize: Math.max(10, (row.mag || 0) * 2),
-          outlineColor: C.Color.BLACK,
-          outlineWidth: 1,
-        }),
-      );
-    }
-  }
-  return { group, entries };
+function button(text, action) {
+  const node = element('button', text);
+  node.onclick = action;
+  return node;
 }
-
-async function start() {
-  const earth = await C.TileMapServiceImageryProvider.fromUrl(
-    './cesium/Assets/Textures/NaturalEarthII/',
+function switchPane(on) {
+  document.body.classList.toggle('mapping', on);
+  $('showMap').setAttribute('aria-pressed', on);
+  $('showReports').setAttribute('aria-pressed', !on);
+}
+$('showReports').onclick = () => switchPane(false);
+$('showMap').onclick = () => switchPane(true);
+mobile.onchange = () => switchPane(false);
+function focusReport() {
+  switchPane(false);
+  const target = selected ? $('detail') : $('count');
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'start' });
+}
+$('count').tabIndex = -1;
+$('mapDetail').onclick = focusReport;
+function locate(item) {
+  switchPane(mobile.matches);
+  map.locate(item);
+}
+function detail() {
+  const box = $('detail');
+  box.hidden = !selected;
+  box.replaceChildren();
+  $('mapDetail').hidden = !selected && !nearby;
+  $('mapDetail').textContent = selected
+    ? (selected.source.stale ? 'Previous snapshot · ' : '') +
+      selected.title +
+      ' · Details →'
+    : nearby?.size + ' nearby · View reports →';
+  if (!selected) return;
+  const { source, title, time, category, area, place, ref, link, linkLabel } =
+    selected;
+  const linkNode = element('a', linkLabel + ' ↗');
+  linkNode.href = link;
+  linkNode.target = '_blank';
+  linkNode.rel = 'noopener';
+  const actions = element('div', '');
+  actions.className = 'controls';
+  if (map) actions.append(button('Locate', () => locate(selected)));
+  actions.append(
+    button('Close', () => {
+      selected = null;
+      render();
+      focusReport();
+    }),
   );
-  const viewer = new C.CesiumWidget('globe', {
-    baseLayer: new C.ImageryLayer(earth),
-    requestRenderMode: true,
-    maximumRenderTimeChange: Infinity,
-    skyBox: false,
-    skyAtmosphere: false,
-  });
-  const scene = viewer.scene;
-  scene.backgroundColor = C.Color.fromCssColorString('#030911');
-  scene.globe.depthTestAgainstTerrain = true;
-  const home = (lon, lat, height) =>
-    viewer.camera.setView({ destination: position(lon, lat, height) });
-  let selected;
-  function choose(item) {
-    for (const entry of [selected, item]) {
-      if (!entry) continue;
-      const active = entry === item;
-      for (const part of entry.parts) {
-        if (part.material) part.width = active ? 6 : 3;
-        else {
-          part.outlineColor = active ? C.Color.WHITE : C.Color.BLACK;
-          part.outlineWidth = active ? 3 : 1;
-        }
-      }
-    }
-    selected = item;
-    reports.selectedIndex = item?.index || 0;
-    detail.textContent = item
-      ? [item.name, item.text, item.stale && 'Previous snapshot']
-          .filter(Boolean)
-          .join(' · ')
-      : help;
-    scene.requestRender();
-  }
-  byId('au').onclick = () => {
-    choose();
-    home(141, -28, 5400000);
-  };
-  byId('world').onclick = () => {
-    choose();
-    home(153, -12, 15500000);
-  };
-  byId('au').click();
-  viewer.screenSpaceEventHandler.setInputAction(({ position }) => {
-    const item = scene.pick(position, 9, 9)?.id;
-    choose(item?.parts ? item : undefined);
-  }, C.ScreenSpaceEventType.LEFT_CLICK);
-
-  const proxy = 'https://ichenney.com/api/fire/';
-  const layers = [
-    [
-      'nsw',
-      'NSW',
-      '#ff9d48',
-      createNswFiresSource({
-        fetchImpl: (_, opts) => fetch(proxy + 'nsw', opts),
-      }),
-    ],
-    ['qld', 'QLD', '#f682b0', createQldFiresSource({ url: proxy + 'qld' })],
-    ['quake', 'USGS · 24h', '#63e4ff', createUsgsEarthquakeSource()],
-  ].map(([key, name, hex, source]) => {
-    const input = byId(key);
-    const output = input.parentNode.querySelector('output');
-    const status = input.parentNode.querySelector('small');
-    const color = C.Color.fromCssColorString(hex);
-    const layer = { name, input };
-    input.onchange = () => {
-      if (layer.data) layer.data.group.show = input.checked;
-      rebuild();
-    };
-    layer.load = async () => {
-      status.textContent = 'Loading…';
-      try {
-        const rows = await source.getSnapshot({
-          signal: AbortSignal.timeout(16000),
-        });
-        const next = buildLayer(rows, color);
-        next.group.show = input.checked;
-        scene.primitives.add(next.group);
-        if (layer.data) {
-          if (selected?.name === layer.name) choose();
-          scene.primitives.remove(layer.data.group);
-        }
-        layer.data = next;
-        layer.time = clock.format(new Date());
-        layer.stale = false;
-        delete status.dataset.error;
-        status.textContent =
-          'Retrieved ' + layer.time + (key === 'quake' ? ' · Past 24h' : '');
-        output.textContent = String(next.entries.size);
-      } catch {
-        layer.stale = true;
-        status.dataset.error = '';
-        status.textContent = layer.data
-          ? 'Refresh failed · showing ' + layer.time
-          : 'Unavailable · try Refresh';
-      }
-      rebuild();
-    };
-    return layer;
-  });
-  let items;
-  function rebuild() {
-    items = [undefined];
-    reports.replaceChildren(new Option('Find a report…', ''));
-    for (const layer of layers) {
-      if (!layer.input.checked || !layer.data?.entries.size) continue;
-      const group = document.createElement('optgroup');
-      group.label = layer.name;
-      for (const item of layer.data.entries.values()) {
-        item.name = layer.name;
-        item.stale = layer.stale;
-        item.index = items.push(item) - 1;
-        group.append(new Option(item.text, String(item.index)));
-      }
-      reports.append(group);
-    }
-    reports.disabled = items.length === 1;
-    choose(items.includes(selected) ? selected : undefined);
-  }
-  reports.onchange = () => {
-    const item = items[reports.selectedIndex];
-    choose(item);
-    if (item) home(item.point[0], item.point[1], 600000);
-  };
-  refresh.onclick = async () => {
-    refresh.disabled = true;
-    await Promise.all(layers.map((layer) => layer.load()));
-    refresh.disabled = false;
-  };
-  await refresh.onclick();
+  box.append(
+    element('small', source.name + ' · ' + ref),
+    element('strong', title),
+  );
+  if (source.stale)
+    box.append(element('b', 'Previous snapshot · ' + source.stale));
+  if (category) box.append(element('div', category));
+  if (place && place !== title) box.append(element('div', place));
+  if (area) box.append(element('div', area));
+  box.append(
+    element('p', geometry(selected)),
+    element(
+      'small',
+      (source.key === 'quake' ? 'Event' : 'Source') + ' time · ' + time,
+    ),
+    element('small', 'Retrieved · ' + clock.format(source.at) + ' UTC'),
+    linkNode,
+    actions,
+  );
 }
-start().catch((error) => {
-  detail.textContent =
-    'Could not load the globe. Check WebGL 2 support and reload.';
-  console.error(error);
-});
+function choose(item) {
+  selected = item;
+  render();
+  if (map) map.locate(item);
+  focusReport();
+}
+function render() {
+  const focused = document.activeElement;
+  const focusedKey = focused.dataset?.key;
+  const detailFocus = $('detail').contains(focused)
+    ? focused.textContent
+    : null;
+  const terms = fold($('search').value).split(/\s+/);
+  const enabled = sources.filter((s) => $(s.key).checked);
+  visible = new Set(
+    enabled
+      .flatMap((s) => s.items)
+      .filter((item) => terms.every((t) => item.search.includes(t))),
+  );
+  selected = [...visible].find((item) => item.key === selected?.key);
+  if (nearby) {
+    nearby = new Set(
+      [...visible]
+        .filter((item) => nearby.has(item.key))
+        .map((item) => item.key),
+    );
+    if (!nearby.size) nearby = null;
+  }
+  const results = [...visible].filter(
+    (item) => !nearby || nearby.has(item.key),
+  );
+  const index = results.indexOf(selected);
+  if (index >= limit) limit = index + 1;
+  const count = results.length;
+  const status = !enabled.length
+    ? 'Select a source'
+    : enabled.some((s) => s.loading)
+      ? 'Loading reports…'
+      : enabled.every((s) => !s.at)
+        ? 'Sources unavailable'
+        : enabled.some((s) => s.items.length)
+          ? 'No matches'
+          : 'No reports returned';
+  $('count').textContent =
+    (count
+      ? count + (nearby ? ' nearby' : count === 1 ? ' report' : ' reports')
+      : status) + (enabled.some((s) => s.stale) ? ' · Check sources' : '');
+  $('all').hidden = !nearby;
+  $('reports').replaceChildren(
+    ...results.slice(0, limit).map((item) => {
+      const row = button(item.title, () => choose(item));
+      row.dataset.key = item.key;
+      row.style.setProperty('--source', item.source.color);
+      row.setAttribute('aria-pressed', item === selected);
+      row.append(
+        element(
+          'small',
+          [
+            item.source.name,
+            item.ref,
+            item.areas ? 'Area' : 'Point',
+            item.category,
+            item.source.stale && 'Previous snapshot',
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        ),
+        element('small', item.time),
+      );
+      return row;
+    }),
+  );
+  $('more').hidden = count <= limit;
+  detail();
+  if (focusedKey)
+    [...$('reports').children]
+      .find((row) => row.dataset.key === focusedKey)
+      ?.focus({ preventScroll: true });
+  if (detailFocus)
+    [...$('detail').querySelectorAll('a,button')]
+      .find((node) => node.textContent === detailFocus)
+      ?.focus({ preventScroll: true });
+  if (map) {
+    try {
+      map.sync(sources, visible, selected);
+    } catch (error) {
+      mapFailed(error);
+    }
+  }
+}
+function filter() {
+  nearby = null;
+  limit = pageSize;
+  render();
+}
+$('all').onclick = () => {
+  filter();
+  focusReport();
+};
+$('more').onclick = () => {
+  const start = limit;
+  limit += pageSize;
+  render();
+  $('reports').children[start]?.focus();
+};
+$('search').oninput = () => {
+  filter();
+  panel.scrollTop = 0;
+};
+$('search').onkeydown = (e) => {
+  if (!e.isComposing && e.key === 'Enter') $('reports').firstChild?.focus();
+};
+$('reset').onclick = () => {
+  $('search').value = '';
+  for (const s of sources) $(s.key).checked = true;
+  selected = null;
+  filter();
+  panel.scrollTop = 0;
+  $('search').focus();
+};
+for (const s of sources) {
+  s.items = [];
+  $(s.key).onchange = filter;
+}
+function status(s) {
+  const label = $(s.key).parentElement;
+  label.querySelector('output').textContent = s.at ? s.items.length : '—';
+  const line = label.querySelector('small');
+  line.toggleAttribute('data-error', !!s.stale);
+  line.textContent = [
+    s.loading && 'Loading…',
+    s.stale,
+    s.at && 'Retrieved ' + clock.format(s.at) + ' UTC',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+async function load(s) {
+  s.loading = true;
+  status(s);
+  try {
+    const response = await fetch(s.url, { signal: AbortSignal.timeout(16000) });
+    if (!response.ok) throw Error('Unavailable');
+    const items = snapshot(s, await response.json());
+    s.items = items;
+    s.at = Date.now();
+    s.stale = '';
+  } catch {
+    s.stale = s.at ? 'Refresh failed' : 'Unavailable · retry';
+  }
+  s.loading = false;
+  status(s);
+  render();
+}
+$('reload').onclick = async () => {
+  $('reload').disabled = true;
+  try {
+    await Promise.all(sources.map(load));
+  } finally {
+    $('reload').disabled = false;
+  }
+};
+$('reload').onclick();
+render();
+setInterval(() => {
+  let changed = false;
+  for (const s of sources)
+    if (s.at && !s.stale && Date.now() - s.at >= 15 * 60000) {
+      s.stale = 'Over 15 min old';
+      status(s);
+      changed = true;
+    }
+  if (changed) render();
+}, 30000);
+function mapFailed(error) {
+  $('mapStatus').hidden = false;
+  console.warn('Map unavailable', error);
+  map = null;
+  switchPane(false);
+  document.body.classList.add('noMap');
+  $('mapStatus').textContent =
+    'Map unavailable · Browse reports below. WebGL 2 is required for the map.';
+  detail();
+}
+function pick(items) {
+  if (!items.length) return;
+  nearby = items.length > 1 ? new Set(items.map((i) => i.key)) : null;
+  selected = nearby ? null : items[0];
+  render();
+  focusReport();
+}
+async function startMap() {
+  const probe = document.createElement('canvas').getContext('webgl2');
+  if (!probe) throw Error('No WebGL 2');
+  probe.getExtension('WEBGL_lose_context')?.loseContext();
+  const { createMap } = await import('./map.js');
+  map = await createMap(pick, mapFailed);
+  $('mapStatus').hidden = true;
+  for (const id of ['au', 'world', 'showMap']) $(id).disabled = false;
+  for (const id of ['au', 'world'])
+    $(id).onclick = () => {
+      selected = null;
+      nearby = null;
+      render();
+      switchPane(mobile.matches);
+      map.home(id === 'world');
+    };
+  render();
+  if (selected) map?.locate(selected);
+}
+startMap().catch(mapFailed);

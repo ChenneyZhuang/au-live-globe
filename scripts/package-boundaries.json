@@ -698,6 +698,7 @@
     "modules": [
       "src/layers/earthquakes/index.js",
       "src/layers/earthquakes/model.js",
+      "src/layers/earthquakes/snapshot.js",
       "src/layers/earthquakes/source.js"
     ],
     "external": ["cesium"]

@@ -33,33 +33,57 @@
             <path d="M2 16h28M5 8q11 4 22 0M5 24q11-4 22 0" /></svg
           >AU Live Globe
         </h1>
-      </header>
-      <div id="globe" aria-label="Interactive Earth"></div>
-      <section aria-label="Globe controls">
         <div class="controls">
-          <button id="au">Australia</button><button id="world">World</button>
+          <button id="au" disabled>Australia</button
+          ><button id="world" disabled>World</button>
           <button id="reload" disabled>Refresh</button>
         </div>
-        <p id="detail" role="status">Loading Earth…</p>
-        <select id="reports" aria-label="Find a report and zoom to it" disabled>
-          <option>Find a report…</option>
-        </select>
-        <h2>Map layers</h2>
-        <label
-          ><input type="checkbox" checked id="nsw" />
-          <span>NSW incidents<small>Loading…</small></span
-          ><output>—</output></label
+        <div class="controls mobile">
+          <button id="showReports" aria-pressed="true">Reports</button>
+          <button id="showMap" aria-pressed="false" disabled>Map</button>
+        </div>
+        <small id="mapStatus" role="status">Loading map…</small>
+      </header>
+      <div id="globe" aria-label="Interactive Earth"></div>
+      <button id="mapDetail" hidden></button>
+      <section aria-label="Globe controls">
+        <div class="search">
+          <input
+            type="search"
+            id="search"
+            placeholder="Place, council or report ID"
+            aria-label="Search by place, NSW council or report ID"
+          />
+          <button id="reset">Reset</button>
+        </div>
+        <details id="filters" open>
+          <summary>Sources &amp; map layers</summary>
+          <label
+            ><input type="checkbox" checked id="nsw" />
+            <span>NSW incidents<small>Loading…</small></span
+            ><output>—</output></label
+          >
+          <label
+            ><input type="checkbox" checked id="qld" />
+            <span>QLD warnings<small>Loading…</small></span
+            ><output>—</output></label
+          >
+          <label
+            ><input type="checkbox" checked id="quake" />
+            <span>USGS · M2.5+ · 24h<small>Loading…</small></span
+            ><output>—</output></label
+          >
+        </details>
+        <small id="safety"
+          >Missing reports do not imply safety. Check official warnings.</small
         >
-        <label
-          ><input type="checkbox" checked id="qld" />
-          <span>QLD warnings<small>Loading…</small></span
-          ><output>—</output></label
-        >
-        <label
-          ><input type="checkbox" checked id="quake" />
-          <span>Earthquakes · M2.5+<small>Loading…</small></span
-          ><output>—</output></label
-        >
+        <article id="detail" tabindex="-1" hidden></article>
+        <div class="results">
+          <h2 id="count" role="status"></h2>
+          <button id="all" hidden>All matches</button>
+        </div>
+        <div id="reports"></div>
+        <button id="more" hidden>Show more</button>
         <p class="note">
           Drag to rotate. Pinch or scroll to zoom. Outlines show reported areas.
           State feeds may be cached for 10 minutes. Reports can be incomplete.

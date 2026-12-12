@@ -10,3 +10,4 @@ for (const layer of ['nswfires', 'qldfires', 'earthquakes']) {
     copy('src/layers/' + layer + '/' + file, layer + '/' + file);
   }
 }
+copy('src/layers/earthquakes/snapshot.js', 'earthquakes/snapshot.js');
