@@ -44,7 +44,26 @@
         </div>
         <small id="mapStatus" role="status">Loading map…</small>
       </header>
-      <div id="globe" aria-label="Interactive Earth"></div>
+      <div id="globe" aria-label="Interactive Earth">
+        <div id="earth"></div>
+        <div id="places" aria-hidden="true"></div>
+        <div id="mapTools" hidden>
+          <button id="sun" aria-pressed="false">◐ Day / night</button>
+          <button id="legend" aria-expanded="false" aria-controls="key">
+            Legend
+          </button>
+          <small id="sunTime" hidden></small>
+          <div id="key" hidden>
+            <span>● NSW incident</span><span>● QLD warning</span
+            ><span>● USGS epicentre</span>
+            <small
+              >Coloured outlines show reported areas. Dots do not confirm fire
+              locations.</small
+            >
+          </div>
+        </div>
+        <small id="centre"></small>
+      </div>
       <button id="mapDetail" hidden></button>
       <section aria-label="Globe controls">
         <div class="search">
@@ -95,7 +114,9 @@
           under
           <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
           Earthquakes from <a href="https://earthquake.usgs.gov/">USGS</a>. Map
-          by Natural Earth · <a href="./LICENSE.txt">Credits</a> ·
+          and Australian place labels by
+          <a href="https://www.naturalearthdata.com/">Natural Earth</a> ·
+          <a href="./LICENSE.txt">Credits</a> ·
           <a href="https://github.com/ChenneyZhuang/au-live-globe">Source</a>
         </footer>
       </section>

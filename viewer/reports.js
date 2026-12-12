@@ -45,6 +45,44 @@ function field(description, name) {
     .trim();
 }
 export function snapshot(source, json) {
+  return readBatch(source, json).items;
+}
+
+function coordinates(row) {
+  return row.kind === 'polygon' ? row.ring : [[row.lon, row.lat]];
+}
+
+function validRows(source, feature) {
+  try {
+    const rows = source.normalize({
+      type: 'FeatureCollection',
+      features: [feature],
+    });
+    if (!rows || (!rows.length && source.key !== 'quake')) return null;
+    for (const row of rows) {
+      const coords = coordinates(row);
+      if (!coords.every((pair) => Array.isArray(pair) && coord(pair)))
+        return null;
+      if (
+        row.kind === 'polygon' &&
+        new Set(coords.map(([x, y]) => x + ',' + y)).size < 3
+      )
+        return null;
+      if (
+        [row.pubDate, row.updatedIso].some(
+          (t) => t != null && typeof t !== 'string',
+        )
+      )
+        return null;
+    }
+    return rows;
+  } catch {
+    // Malformed nested geometry can throw inside an agency normalizer.
+    return null;
+  }
+}
+
+export function readBatch(source, json) {
   const quake = source.key === 'quake';
   if (
     !Array.isArray(json?.features) ||
@@ -52,30 +90,39 @@ export function snapshot(source, json) {
   )
     throw Error('Invalid feed');
   const entries = new Map();
-  // Keep the boundaries between features even when agency IDs are missing.
-  const batches = quake
-    ? [source.normalize(json)]
-    : json.features.map((feature) =>
-        source.normalize({ type: json.type, features: [feature] }),
-      );
-  for (const rows of batches) {
-    if (!rows || (!quake && !rows.length)) throw Error('Invalid feature');
+  let skipped = 0;
+  for (const feature of json.features) {
+    const rows = validRows(source, feature);
+    if (!rows) {
+      skipped++;
+      continue;
+    }
+    // Valid sub-threshold earthquakes are filtered, not corrupt.
+    if (!rows.length) continue;
+    const first = rows[0];
+    const id = quake
+      ? first.usgsId
+      : first.stableId.includes('|')
+        ? null
+        : first.stableId;
+    const stamp = quake ? first.time : first.pubDate || first.updatedIso;
+    const key = JSON.stringify([
+      source.key,
+      id || [
+        first.title,
+        stamp,
+        rows
+          .map(coordinates)
+          .map((c) => JSON.stringify(c))
+          .sort(),
+      ],
+    ]);
+    if (quake && entries.has(key)) {
+      skipped++;
+      continue;
+    }
     for (const row of rows) {
-      const coords = row.kind === 'polygon' ? row.ring : [[row.lon, row.lat]];
-      if (!coords.every(coord)) throw Error('Invalid position');
-      const id = quake
-        ? row.usgsId
-        : row.stableId.includes('|')
-          ? null
-          : row.stableId;
-      const key = JSON.stringify([
-        source.key,
-        id || [
-          row.title,
-          row.time,
-          quake ? coords : rows.map((r) => r.ring || [r.lon, r.lat]),
-        ],
-      ]);
+      const coords = coordinates(row);
       let item = entries.get(key);
       if (!item) {
         const area =
@@ -118,7 +165,8 @@ export function snapshot(source, json) {
       else item.points.push(coords[0]);
     }
   }
-  return [...entries.values()];
+  if (skipped && skipped === json.features.length) throw Error('Invalid batch');
+  return { items: [...entries.values()], skipped };
 }
 export function geometry(item) {
   if (item.source.key === 'quake') {

@@ -1,4 +1,5 @@
 import * as C from 'cesium';
+import { setupSun, geography } from './context.js';
 const position = C.Cartesian3.fromDegrees;
 
 function buildLayer(items) {
@@ -30,9 +31,10 @@ function buildLayer(items) {
             id: item,
             position: point,
             color,
-            pixelSize: Math.max(11, (row.mag || 0) * 2),
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            pixelSize: Math.max(12, (row.mag || 0) * 2),
             outlineColor: C.Color.BLACK,
-            outlineWidth: 1,
+            outlineWidth: 2,
           }),
         );
       }
@@ -45,8 +47,12 @@ export async function createMap(pick, fail) {
   const earth = await C.TileMapServiceImageryProvider.fromUrl(
     './cesium/Assets/Textures/NaturalEarthII/',
   );
-  const widget = new C.CesiumWidget('globe', {
-    baseLayer: new C.ImageryLayer(earth),
+  const widget = new C.CesiumWidget('earth', {
+    baseLayer: new C.ImageryLayer(earth, {
+      contrast: 1.15,
+      saturation: 0.82,
+      brightness: 0.88,
+    }),
     requestRenderMode: true,
     maximumRenderTimeChange: Infinity,
     skyBox: false,
@@ -60,13 +66,66 @@ export async function createMap(pick, fail) {
   scene.globe.depthTestAgainstTerrain = true;
   const layers = new Map();
   function home(world) {
+    widget.resize();
+    const portrait = scene.canvas.clientHeight > scene.canvas.clientWidth * 1.3;
     camera.setView({
       destination: world
         ? position(153, -12, 15500000)
-        : position(141, -28, 5400000),
+        : portrait
+          ? position(134, -27, 8500000)
+          : position(141, -28, 5400000),
     });
   }
+  // A point sprite can be cut in half by terrain depth near the limb.
+  // Cull its anchor on the far side and draw the entire visible disc.
+  const horizon = new C.EllipsoidalOccluder(
+    C.Ellipsoid.WGS84,
+    camera.positionWC,
+  );
+  const anchors = [];
+  scene.preRender.addEventListener(() => {
+    horizon.cameraPosition = camera.positionWC;
+    anchors.length = 0;
+    for (const layer of layers.values())
+      for (const entry of layer.entries) {
+        if (!entry.show) continue;
+        for (const part of entry.parts) {
+          if (part.material) continue;
+          part.show = horizon.isPointVisible(part.position);
+          if (part.show) anchors.push(part.position);
+        }
+      }
+  });
   home(false);
+  setupSun(widget);
+  let reference;
+  geography(scene, anchors)
+    .then((find) => (reference = find))
+    .catch((error) => console.warn('Optional geography unavailable', error));
+  const centre = document.getElementById('centre');
+  const middle = new C.Cartesian2();
+  scene.postRender.addEventListener(() => {
+    middle.x = scene.canvas.clientWidth / 2;
+    middle.y = scene.canvas.clientHeight / 2;
+    const hit = camera.pickEllipsoid(middle);
+    let text = '';
+    if (hit) {
+      const p = C.Cartographic.fromCartesian(hit);
+      const lat = C.Math.toDegrees(p.latitude),
+        lon = C.Math.toDegrees(p.longitude);
+      text =
+        (reference && camera.positionCartographic.height < 600000
+          ? reference(hit) + '\n'
+          : '') +
+        'Centre · ' +
+        Math.abs(lat).toFixed(2) +
+        (lat < 0 ? '°S' : '°N') +
+        '  ' +
+        Math.abs(lon).toFixed(2) +
+        (lon < 0 ? '°W' : '°E');
+    }
+    if (text !== centre.textContent) centre.textContent = text;
+  });
   widget.screenSpaceEventHandler.setInputAction(({ position: pixel }) => {
     const hit = scene.pick(pixel, 13, 13)?.id;
     const hits = new Set();
@@ -114,7 +173,7 @@ export async function createMap(pick, fail) {
             if (part.material) part.width = active ? 6 : 3;
             else {
               part.outlineColor = active ? C.Color.WHITE : C.Color.BLACK;
-              part.outlineWidth = active ? 3 : 1;
+              part.outlineWidth = active ? 4 : 2;
             }
           }
         }

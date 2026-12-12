@@ -1,4 +1,4 @@
-import { sources, snapshot, fold, geometry } from './reports.js';
+import { sources, readBatch, fold, geometry } from './reports.js';
 const $ = (id) => document.getElementById(id);
 const panel = document.querySelector('section');
 const pageSize = 12;
@@ -26,10 +26,22 @@ function button(text, action) {
 function switchPane(on) {
   document.body.classList.toggle('mapping', on);
   $('showMap').setAttribute('aria-pressed', on);
+  $('showReports').textContent = on ? '← Reports' : 'Reports';
+  if (!on) {
+    $('key').hidden = true;
+    $('legend').setAttribute('aria-expanded', false);
+  }
   $('showReports').setAttribute('aria-pressed', !on);
 }
 $('showReports').onclick = () => switchPane(false);
 $('showMap').onclick = () => switchPane(true);
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (!$('key').hidden) {
+    $('legend').click();
+    $('legend').focus();
+  } else if (document.body.classList.contains('mapping')) focusReport();
+});
 mobile.onchange = () => switchPane(false);
 function focusReport() {
   switchPane(false);
@@ -43,15 +55,23 @@ function locate(item) {
   switchPane(mobile.matches);
   map.locate(item);
 }
+function partial(s) {
+  return s.skipped ? 'Partial data · ' + s.skipped + ' skipped' : '';
+}
 function detail() {
   const box = $('detail');
   box.hidden = !selected;
+  if (selected) box.style.setProperty('--source', selected.source.color);
   box.replaceChildren();
   $('mapDetail').hidden = !selected && !nearby;
   $('mapDetail').textContent = selected
-    ? (selected.source.stale ? 'Previous snapshot · ' : '') +
-      selected.title +
-      ' · Details →'
+    ? (selected.source.stale
+        ? 'Previous snapshot · '
+        : selected.source.skipped
+          ? 'Partial data · '
+          : '') +
+      '← Details · ' +
+      selected.title
     : nearby?.size + ' nearby · View reports →';
   if (!selected) return;
   const { source, title, time, category, area, place, ref, link, linkLabel } =
@@ -74,8 +94,8 @@ function detail() {
     element('small', source.name + ' · ' + ref),
     element('strong', title),
   );
-  if (source.stale)
-    box.append(element('b', 'Previous snapshot · ' + source.stale));
+  if (source.stale) box.append(element('b', source.stale));
+  if (source.skipped) box.append(element('b', partial(source)));
   if (category) box.append(element('div', category));
   if (place && place !== title) box.append(element('div', place));
   if (area) box.append(element('div', area));
@@ -136,7 +156,8 @@ function render() {
   $('count').textContent =
     (count
       ? count + (nearby ? ' nearby' : count === 1 ? ' report' : ' reports')
-      : status) + (enabled.some((s) => s.stale) ? ' · Check sources' : '');
+      : status) +
+    (enabled.some((s) => s.stale || s.skipped) ? ' · Check sources' : '');
   $('all').hidden = !nearby;
   $('reports').replaceChildren(
     ...results.slice(0, limit).map((item) => {
@@ -153,6 +174,7 @@ function render() {
             item.areas ? 'Area' : 'Point',
             item.category,
             item.source.stale && 'Previous snapshot',
+            partial(item.source),
           ]
             .filter(Boolean)
             .join(' · '),
@@ -218,10 +240,11 @@ function status(s) {
   const label = $(s.key).parentElement;
   label.querySelector('output').textContent = s.at ? s.items.length : '—';
   const line = label.querySelector('small');
-  line.toggleAttribute('data-error', !!s.stale);
+  line.toggleAttribute('data-error', !!(s.stale || s.skipped));
   line.textContent = [
     s.loading && 'Loading…',
     s.stale,
+    partial(s),
     s.at && 'Retrieved ' + clock.format(s.at) + ' UTC',
   ]
     .filter(Boolean)
@@ -230,15 +253,24 @@ function status(s) {
 async function load(s) {
   s.loading = true;
   status(s);
+  let received = false;
   try {
     const response = await fetch(s.url, { signal: AbortSignal.timeout(16000) });
     if (!response.ok) throw Error('Unavailable');
-    const items = snapshot(s, await response.json());
+    const body = await response.text();
+    received = true;
+    const { items, skipped } = readBatch(s, JSON.parse(body));
+    s.skipped = skipped;
     s.items = items;
     s.at = Date.now();
     s.stale = '';
   } catch {
-    s.stale = s.at ? 'Refresh failed' : 'Unavailable · retry';
+    s.stale = received
+      ? 'Invalid data'
+      : s.at
+        ? 'Refresh failed'
+        : 'Unavailable · retry';
+    if (s.at) s.stale += ' · Previous snapshot';
   }
   s.loading = false;
   status(s);
@@ -288,6 +320,11 @@ async function startMap() {
   const { createMap } = await import('./map.js');
   map = await createMap(pick, mapFailed);
   $('mapStatus').hidden = true;
+  $('mapTools').hidden = false;
+  $('legend').onclick = () => {
+    $('key').hidden = !$('key').hidden;
+    $('legend').setAttribute('aria-expanded', !$('key').hidden);
+  };
   for (const id of ['au', 'world', 'showMap']) $(id).disabled = false;
   for (const id of ['au', 'world'])
     $(id).onclick = () => {

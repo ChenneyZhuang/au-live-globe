@@ -160,7 +160,64 @@ try {
     0,
     'view changed after refresh',
   );
+  const warningTime = await read('#detail');
+  const bad = { geometry: null };
+  data.qld = collection(bad);
+  await reload();
+  assert.match(await read('#detail'), /Invalid data.*Previous snapshot/);
+  assert.equal(
+    (await read('#detail')).match(/Retrieved .*/)[0],
+    warningTime.match(/Retrieved .*/)[0],
+  );
+  data.qld = collection(bad, warning);
+  await reload();
+  assert.match(await read('#detail'), /Partial data · 1 skipped/);
+  assert.match(await read('label:has(#qld)'), /1 skipped/);
+  assert.doesNotMatch(await read('#detail'), /Previous snapshot/);
+  await click('#detail button');
+  await click('#sun');
+  assert.match(await read('#sunTime'), /UTC.*solar horizon/);
+  await click('#qld');
+  assert(await p.$('#detail[hidden]'));
+  assert(await p.$('#sun[aria-pressed=true]'));
+  await click('#qld');
+  assert.match(await read('#reports'), /East Hill/);
+  await click('#reset');
+  const dated = (t) => ({
+    geometry: point(151, -32),
+    properties: { title: 'Same place', pubDate: t },
+  });
+  const saved = data.nsw;
+  data.nsw = collection(dated('Monday'), dated('Tuesday'), bad);
+  await reload();
+  await p.type('#search', 'same place');
+  await click('#reports button:nth-child(2)');
+  data.nsw.features.reverse();
+  await reload();
+  assert.match(await read('#detail'), /Tuesday/);
+  assert.match(
+    await read('#reports button:first-child[aria-pressed=true]'),
+    /Tuesday/,
+  );
+  data.nsw = saved;
+  data.qld = collection(warning);
+  await reload();
+  assert(await p.$('#detail[hidden]'));
+  await click('#reset');
   await click('#world');
+  await pause(700);
+  const night = await canvas.screenshot();
+  await click('#sun');
+  await pause(500);
+  assert.notEqual(Buffer.compare(night, await canvas.screenshot()), 0);
+  assert(await p.$('#sunTime[hidden]'));
+  assert.equal(
+    await p.$$eval('label input:checked', (nodes) => nodes.length),
+    3,
+  );
+  console.log(
+    'Mixed, invalid, dated, reordered and independent solar layer passed',
+  );
   await pause(400);
   assert.notEqual(Buffer.compare(before, await canvas.screenshot()), 0);
   await click('#au');
@@ -202,6 +259,22 @@ try {
   console.log(
     'Desktop passed: slow Cesium, identity, keyboard, dense picking, filters, refresh, camera and drag',
   );
+  await open(768);
+  await p.waitForSelector('#showMap:enabled');
+  await p.focus('#legend');
+  await p.keyboard.press('Enter');
+  assert.match(await read('#key'), /epicentre/);
+  await p.keyboard.press('Escape');
+  assert(await p.$('#key[hidden]'));
+  await p.waitForSelector('#places span:not([hidden])');
+  await open(320);
+  await p.waitForSelector('#showMap:enabled');
+  assert((await (await p.$('#search')).boundingBox()).y < 250);
+  await p.tap('#showMap');
+  await p.tap('#sun');
+  assert.match(await read('#sunTime'), /UTC/);
+  await p.tap('#showReports');
+  assert(await p.$('body:not(.mapping)'));
   await open(390);
   await p.waitForSelector('#showMap:enabled');
   await p.tap('#reports button');

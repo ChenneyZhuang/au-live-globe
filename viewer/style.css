@@ -298,7 +298,7 @@ button[aria-pressed='true'] {
     position: absolute;
     visibility: hidden;
     width: 100%;
-    height: 45dvh;
+    height: max(180px, calc(100dvh - 168px));
     min-height: 0;
     pointer-events: none;
   }
@@ -336,4 +336,142 @@ section {
 }
 #mapStatus {
   color: #ffd49e;
+}
+
+#globe {
+  isolation: isolate;
+  overflow: hidden;
+}
+@media (min-width: 741px) {
+  #globe {
+    position: relative;
+  }
+}
+#earth,
+#places {
+  position: absolute;
+  inset: 0;
+}
+#places {
+  pointer-events: none;
+  overflow: hidden;
+}
+#places span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  font: 600 12px/18px system-ui;
+  color: white;
+  text-shadow:
+    0 1px 3px #081118,
+    0 0 3px #081118,
+    0 0 5px #081118;
+}
+#mapTools {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  max-width: calc(100% - 28px);
+  text-align: right;
+}
+#mapTools button,
+#key,
+#sunTime,
+#centre {
+  background: #071520eb;
+  border: 1px solid #536979;
+  border-radius: 10px;
+  box-shadow: 0 3px 12px #06152830;
+  padding: 8px 12px;
+}
+#mapTools button {
+  font-size: 0.84rem;
+}
+#mapTools button[aria-pressed='true'],
+#mapTools button[aria-expanded='true'] {
+  background: #18403e;
+  color: #a1fce1;
+  border-color: var(--accent);
+}
+#sunTime,
+#key {
+  width: 245px;
+  max-width: 100%;
+  margin: 6px 0 0 auto;
+  text-align: left;
+}
+#sunTime {
+  color: #ffe1a4;
+}
+#key span {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+#key span:first-child {
+  color: #ff9d48;
+}
+#key span:nth-child(2) {
+  color: #f682b0;
+}
+#key span:nth-child(3) {
+  color: #63e4ff;
+}
+#centre {
+  white-space: pre-line;
+  text-align: right;
+  line-height: 1.4;
+  position: absolute;
+  right: 12px;
+  bottom: 32px;
+  font:
+    500 0.75rem/1.5 ui-monospace,
+    monospace;
+  color: #e1ecf7;
+  pointer-events: none;
+}
+#centre:empty {
+  display: none;
+}
+#detail {
+  border-color: var(--source);
+}
+#detail strong {
+  font-size: 1.14rem;
+  line-height: 1.25;
+}
+#detail small:first-child,
+#reports small:first-child {
+  color: var(--source);
+  font-weight: 600;
+}
+#reports button {
+  line-height: 1.35;
+  padding: 12px 14px;
+}
+#reports small:first-child {
+  margin-top: 5px;
+}
+#reports button:hover,
+#reports button[aria-pressed='true'] {
+  background: #203f4b;
+}
+#mapDetail {
+  color: var(--accent);
+  text-align: left;
+  padding: 0 16px;
+  min-height: 48px;
+}
+@media (max-width: 740px) {
+  #mapTools {
+    top: 8px;
+    right: 8px;
+  }
+  #centre {
+    bottom: 30px;
+    right: 8px;
+    padding: 5px 8px;
+  }
 }
