@@ -1,5 +1,9 @@
 # 🌏 AU Live Globe — 澳洲实时数据 3D 地球 / Live Australia on a 3D Globe
 
+[Open the browser edition](https://chenneyzhuang.github.io/au-live-globe/) · [项目说明](https://ichenney.com/projects/au-live-globe/)
+
+The Pages edition uses Natural Earth, the NSW and Queensland feeds via ichenney.com, and USGS M2.5+ earthquakes. Run `node scripts/build-viewer.mjs` after npm ci and serve dist-viewer over HTTP. The full application below keeps its own build and server.
+
 **English** | [中文见下](#中文)
 
 A real-time 3D globe for Australia, built on the open-source
