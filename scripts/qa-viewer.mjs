@@ -295,6 +295,108 @@ try {
   console.log(
     'Touch passed: detail, locate, map switch and overlapping points',
   );
+  // Rotate the same document with a selected report and both overlays open.
+  const logo = '.cesium-credit-logoContainer img[src$="/ion-credit.png"]';
+  const checkCredit = async (expectedWidth) => {
+    await p.waitForSelector(logo, { visible: true });
+    await p.waitForFunction(
+      (sel) => document.querySelector(sel)?.naturalWidth > 0,
+      {},
+      logo,
+    );
+    const info = await p.$eval(logo, (img) => {
+      const link = img.closest('a');
+      const rect = link.getBoundingClientRect();
+      const graphic = img.getBoundingClientRect();
+      const map = document.querySelector('#globe').getBoundingClientRect();
+      const conflicts = [
+        '#centre',
+        '#sunTime',
+        '#key',
+        '#mapDetail',
+        '#mapTools',
+      ].filter((sel) => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        return (
+          r.width &&
+          r.left < rect.right &&
+          r.right > rect.left &&
+          r.top < rect.bottom &&
+          r.bottom > rect.top
+        );
+      });
+      return {
+        width: graphic.width,
+        height: graphic.height,
+        ratio: img.naturalWidth / img.naturalHeight,
+        href: link.href,
+        conflicts,
+        target: rect.height,
+        inside:
+          rect.left >= map.left &&
+          rect.bottom <= map.bottom &&
+          rect.top >= map.top &&
+          rect.right <= map.right,
+        clickable: link.contains(
+          document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          ),
+        ),
+      };
+    });
+    assert.equal(info.href, 'https://cesium.com/');
+    assert.equal(info.width, expectedWidth);
+    assert(Math.abs(info.width / info.ratio - info.height) < 0.05);
+    assert.deepEqual(info.conflicts, []);
+    assert(info.inside && info.clickable);
+    if (expectedWidth === 92) assert(info.target >= 44);
+  };
+  await p.tap('#reports button');
+  await p.tap('#detail button');
+  await p.tap('#sun');
+  await p.tap('#legend');
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [430, 932],
+    [932, 430],
+    [320, 640],
+    [640, 320],
+    [320, 640],
+  ]) {
+    await p.setViewport({ width, height, isMobile: true, hasTouch: true });
+    await pause(150);
+    if (width <= 740 && !(await p.$('body.mapping'))) await p.tap('#showMap');
+    if (await p.$('#key[hidden]')) await p.tap('#legend');
+    await pause(100);
+    assert(await p.$('#detail:not([hidden])'));
+    assert(await p.$('#sun[aria-pressed=true]'));
+    await checkCredit(92);
+  }
+  await p.tap('#legend');
+  await p.tap('#world');
+  await checkCredit(92);
+  await p.tap('#au');
+  await checkCredit(92);
+  // Intercept only the test activation to avoid leaving the local app.
+  await p.$eval(logo, (img) =>
+    img.closest('a').addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        e.currentTarget.dataset.activated = 'yes';
+      },
+      { once: true },
+    ),
+  );
+  await p.tap(logo);
+  await p.waitForSelector('.cesium-credit-logoContainer a[data-activated=yes]');
+  await open(1280);
+  await checkCredit(138);
+  console.log(
+    'Credit passed: image ratio, official link, tap, rotation, controls and desktop size',
+  );
   await p.evaluateOnNewDocument(() => {
     const interval = window.setInterval;
     window.setInterval = (fn, ms, ...args) => {
